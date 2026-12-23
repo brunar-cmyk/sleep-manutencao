@@ -54,7 +54,7 @@ const exemplo=[
 {id:3,hotel:'Hotel piloto',local:'Corredor 3º andar',desc:'Lâmpada queimada',tipo:'Elétrica',urg:'Normal',por:'Recepcionista A',status:'Concluída',resp:'Técnico B',servico:'Troca da lâmpada',hist:[{t:Date.now()-18e7,quem:'Técnico B',acao:'assumiu o serviço'},{t:Date.now()-1e8,quem:'Técnico B',acao:'concluiu o serviço'}],criado:Date.now()-2e8,fim:Date.now()-1e8}];
 let dados=JSON.parse(localStorage.getItem('manut2')||'null')||exemplo,tela=eu?MENUS[eu.perfil][0][0]:'',filtro='';
 const salvar=()=>{try{localStorage.setItem('manut2',JSON.stringify(dados))}catch(e){alert('Espaço do protótipo cheio. Envie sem foto.')}};
-const parado=s=>s.bloq&&!s.liberado;
+const parado=s=>!!s.bloq&&!s.liberado;
 const dias=t=>{const d=x=>new Date(x).setHours(0,0,0,0);return Math.round((d(Date.now())-d(t))/864e5)};
 const haDias=n=>n===0?'desde hoje':'há '+n+(n===1?' dia':' dias');
 function sinal(s){
