@@ -15,7 +15,7 @@ button{cursor:pointer}button.on,button.pri{background:var(--az);color:#fff;borde
 label{display:block;margin:10px 0 4px;font-weight:600}label input,form input,form select,form textarea{width:100%}
 label.check{display:flex;gap:8px;align-items:center;font-weight:400}label.check input{width:auto}
 .card{background:#fff;border:1px solid var(--li);border-left:5px solid #9aa4a8;border-radius:10px;padding:12px;margin-bottom:10px}
-.card.Urgente{border-left-color:#b3261e}.card.Alta{border-left-color:#c77700}
+.item{border-top:1px solid var(--li);margin-top:8px;padding-top:8px}h3{margin:14px 0 8px;font-size:15px}.card.Urgente{border-left-color:#b3261e}.card.Alta{border-left-color:#c77700}
 .meta{color:var(--su);font-size:13px}.tag{display:inline-block;background:#eef1f3;border-radius:20px;padding:2px 10px;font-size:12px;margin-right:4px}
 .sinal{display:inline-block;background:#eef1f3;border-radius:6px;padding:3px 10px;font-size:13px;font-weight:600;margin-bottom:6px;margin-right:8px}.sinal.aberto{background:#ffd84d;color:#3d2f00}.sinal.parado{background:#b3261e;color:#fff}.acoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 img{max-width:100%;border-radius:8px;margin-top:8px}.filtros{display:flex;gap:6px;margin-bottom:10px}.filtros select{flex:1}
@@ -34,15 +34,15 @@ const USUARIOS=[
 {login:'tecnico1',nome:'Técnico A',perfil:'manutencao'},
 {login:'tecnico2',nome:'Técnico B',perfil:'manutencao'},
 {login:'gerencia',nome:'Gerência',perfil:'gerencia'}],SENHA='1234';
-const MENUS={solicitante:[['fila','Em aberto no hotel'],['novo','Nova solicitação'],['meus','Minhas solicitações']],manutencao:[['fila','Fila de serviços'],['feitos','Meus serviços']],gerencia:[['fila','Em aberto'],['hist','Histórico'],['novo','Nova solicitação']]};
+const MENUS={solicitante:[['fila','Em aberto no hotel'],['novo','Nova solicitação'],['meus','Minhas solicitações']],manutencao:[['fila','Fila de serviços'],['avulso','Registrar serviço'],['feitos','Meus serviços']],gerencia:[['fila','Em aberto'],['dia','Por dia'],['hist','Histórico'],['novo','Nova solicitação']]};
 let eu=USUARIOS.find(u=>u.login===sessionStorage.getItem('manutUser'))||null;
 // Lista provisória: trocar pela lista oficial de serviços (manter 'Outros' no fim)
 const SERVICOS=['Ar-condicionado','Elétrica','Hidráulica','Outros'];
 const tipoDe=s=>SERVICOS.includes(s.tipo)?s.tipo:'Outros';
-let filtroTec='',filtroServ='';
+let filtroTec='',filtroServ='',filtroDia='';
 let concluindo=null;
 const anotar=(s,acao)=>(s.hist=s.hist||[]).push({t:Date.now(),quem:eu.nome,acao});
-function linhaDoTempo(s){const l=[{t:s.criado,quem:s.por,acao:'abriu a solicitação'},...(s.hist||[])];
+function linhaDoTempo(s){const l=[...(s.avulso?[]:[{t:s.criado,quem:s.por,acao:'abriu a solicitação'}]),...(s.hist||[])];
  return '<div class="meta"><b>Histórico da tarefa</b>'+l.map(h=>`<div>${quando(h.t)}: ${esc(h.quem)} ${h.acao}</div>`).join('')+'</div>'}
 const HOTEIS=['Hotel piloto','Hotel 2'],PESO={Urgente:0,Alta:1,Normal:2};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -65,7 +65,7 @@ function sinal(s){
 function cartao(s){
  const fim=s.status==='Concluída';
  return `<div class="card ${s.urg}">${sinal(s)}<b>${esc(s.local)}</b> <span class="meta">${esc(s.hotel)}</span><div>${esc(s.desc)}</div>
- <span class="tag">${esc(tipoDe(s))}</span><span class="tag">${s.urg}</span><span class="tag">${s.status}</span>
+ <span class="tag">${esc(tipoDe(s))}</span><span class="tag">${s.urg}</span><span class="tag">${s.status}</span>${s.avulso?'<span class="tag">Sem solicitação</span>':''}
  <div class="meta">${s.resp?'Responsável: '+esc(s.resp):''}${fim?'<br>Serviço feito: '+esc(s.servico)+(s.material?' | Material: '+esc(s.material):''):''}</div>
  ${s.foto?`<div class="meta">Foto do problema</div><img src="${s.foto}" alt="Foto do problema">`:''}
  ${s.fotoFim?`<div class="meta">Foto do serviço pronto</div><img src="${s.fotoFim}" alt="Foto do serviço pronto">`:''}
@@ -86,6 +86,17 @@ function botoes(s){
  }
  return s.status==='Concluída'&&s.bloq&&!s.liberado?b('liberar','Já liberei o quarto no HITS','pri'):'';
 }
+const chaveDia=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())};
+function diario(base){
+ const nomes=USUARIOS.filter(u=>u.perfil==='manutencao').map(u=>u.nome),dias={};
+ base.forEach(s=>(s.hist||[]).filter(h=>nomes.includes(h.quem)&&(!filtroTec||h.quem===filtroTec)&&(!filtroDia||chaveDia(h.t)===filtroDia)).forEach(h=>{
+  const d=dias[chaveDia(h.t)]=dias[chaveDia(h.t)]||{},t=d[h.quem]=d[h.quem]||new Map();
+  if(!t.has(s))t.set(s,[]);t.get(s).push(h)}));
+ const filtros=`<div class="filtros"><select id="ft"><option value="">Todos os técnicos</option>${opts(nomes,filtroTec)}</select><input type="date" id="fd" value="${filtroDia}" aria-label="Dia"></div>`;
+ return filtros+(Object.keys(dias).sort().reverse().map(k=>`<h3>${k.split('-').reverse().join('/')}</h3>`+Object.keys(dias[k]).sort().map(nome=>{
+  const t=[...dias[k][nome]].sort((a,b)=>a[1][0].t-b[1][0].t);
+  return `<div class="card"><b>${esc(nome)}</b> <span class="meta">${t.length} ${t.length===1?'tarefa':'tarefas'}</span>`+t.map(([s,hs])=>`<div class="item"><b>${esc(s.local)}</b> <span class="meta">${esc(s.hotel)}</span> <span class="tag">${esc(tipoDe(s))}</span>${s.avulso?'<span class="tag">Sem solicitação</span>':''}<div>${esc(s.desc)}</div><div class="meta">${hs.map(h=>new Date(h.t).toLocaleTimeString('pt-BR',{timeStyle:'short'})+' '+h.acao).join('<br>')}<br>Situação atual: ${s.status}</div></div>`).join('')+'</div>'}).join('')).join('')||'<p class="meta">Nenhuma tarefa nesse filtro.</p>');
+}
 function desenhar(){
  const el=document.getElementById('tela'),menu=document.getElementById('menu'),quem=document.getElementById('quem');
  if(!eu){menu.innerHTML=quem.innerHTML='';el.innerHTML=`<form id="login" class="card"><label>Usuário</label><input name="login" required autocapitalize="none" autocomplete="username">
@@ -102,6 +113,15 @@ function desenhar(){
  <label>Foto (opcional)</label><input type="file" id="foto" accept="image/*">
  <label class="check"><input type="checkbox" name="bloq"> Bloqueei o quarto no HITS</label>
  <p><button class="pri">Enviar solicitação</button></p></form>`;return}
+ if(tela==='avulso'){el.innerHTML=`<form id="av">
+ <p class="meta">Para manutenção que você viu e já fez, sem solicitação.</p>
+ <label>Hotel</label><select name="hotel">${opts(HOTEIS)}</select>
+ <label>Apartamento ou área</label><input name="local" required placeholder="Ex.: Apto 305"><div id="ja"></div>
+ <label>Tipo de serviço</label><select name="tipo" required><option value="">Selecione</option>${opts(SERVICOS)}</select>
+ <label>O que foi feito</label><textarea name="desc" rows="3" required></textarea>
+ <label>Material usado (opcional)</label><input name="material">
+ <label>Foto do serviço pronto (obrigatória)</label><input type="file" name="fotoFim" accept="image/*" required>
+ <p><button class="pri">Registrar serviço</button></p></form>`;return}
  const base=dados.filter(s=>(!eu.hotel||s.hotel===eu.hotel)&&(!filtro||s.hotel===filtro));
  const fim=s=>s.status==='Concluída',porUrg=(a,b)=>parado(b)-parado(a)||PESO[a.urg]-PESO[b.urg]||a.criado-b.criado,recentes=(a,b)=>parado(b)-parado(a)||b.criado-a.criado;
  let lista=tela==='meus'?base.filter(s=>s.por===eu.nome).sort(recentes)
@@ -115,17 +135,18 @@ function desenhar(){
   extra=`<div class="filtros"><select id="ft"><option value="">Todos os técnicos</option>${opts(tecs,filtroTec)}</select><select id="fs"><option value="">Todos os serviços</option>${opts(SERVICOS,filtroServ)}</select></div>
   <p class="meta">Serviços concluídos: ${lista.length}<br>Por técnico: ${conta(s=>s.resp)}<br>Por serviço: ${conta(tipoDe)}</p>`}
  const fh=eu.hotel?'':`<div class="filtros"><select id="fh"><option value="">Todos os hotéis</option>${opts(HOTEIS,filtro)}</select></div>`;
+ if(tela==='dia'){el.innerHTML=fh+diario(base);return}
  el.innerHTML=fh+extra+(lista.map(cartao).join('')||'<p class="meta">Nada por aqui.</p>');
 }
 const chave=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(apartamento|apto|ap|quarto)\b\.?/g,'').replace(/[^a-z0-9]/g,'');
 const abertos=(hotel,local)=>dados.filter(s=>s.hotel===hotel&&s.status!=='Concluída'&&chave(local)&&chave(s.local)===chave(local));
-document.addEventListener('input',e=>{const f=e.target.form;if(!f||f.id!=='f')return;
+document.addEventListener('input',e=>{const f=e.target.form;if(!f||(f.id!=='f'&&f.id!=='av'))return;
  document.getElementById('ja').innerHTML=abertos(f.elements.hotel.value,f.elements.local.value).map(s=>`<div class="card Alta">Já existe chamado aberto aqui: <b>${esc(s.desc)}</b><div class="meta">${s.status}, aberto por ${esc(s.por)}</div></div>`).join('')});
 const reduzir=f=>new Promise(ok=>{const i=new Image();i.onload=()=>{const k=Math.min(1,800/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.6))};i.onerror=()=>ok('');i.src=URL.createObjectURL(f)});
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.t){tela=b.dataset.t;return desenhar()}
- if(b.dataset.a==='sair'){concluindo=null;sessionStorage.removeItem('manutUser');eu=null;filtro=filtroTec=filtroServ='';return desenhar()}
+ if(b.dataset.a==='sair'){concluindo=null;sessionStorage.removeItem('manutUser');eu=null;filtro=filtroTec=filtroServ=filtroDia='';return desenhar()}
  const s=dados.find(x=>x.id==b.dataset.id);if(!s)return;
  const a=b.dataset.a;
  if(a==='iniciar'){anotar(s,'assumiu o serviço');s.resp=eu.nome;s.status='Em andamento'}
@@ -137,6 +158,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{if(e.target.id==='fh'){filtro=e.target.value;desenhar()}
  if(e.target.id==='ft'){filtroTec=e.target.value;desenhar()}
  if(e.target.id==='fs'){filtroServ=e.target.value;desenhar()}
+ if(e.target.id==='fd'){filtroDia=e.target.value;desenhar()}
  if(e.target.className==='peca'){const s=dados.find(x=>x.id==e.target.dataset.id);s.status=e.target.checked?'Aguardando peça':'Em andamento';anotar(s,e.target.checked?'marcou que está aguardando peça':'retomou o serviço (peça resolvida)');salvar();desenhar()}});
 document.addEventListener('submit',async e=>{
  e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
@@ -149,13 +171,21 @@ document.addEventListener('submit',async e=>{
   if(!foto){alert('Envie uma foto do serviço para concluir.');return}
   if(!d.servico.trim()){alert('Descreva o que foi feito.');return}
   Object.assign(s,{servico:d.servico,material:d.material,fotoFim:foto,status:'Concluída',fim:Date.now()});anotar(s,'concluiu o serviço');concluindo=null;salvar();return desenhar()}
+ if(e.target.id==='av'){
+  const arq=e.target.elements.fotoFim.files[0],foto=arq?await reduzir(arq):'';
+  if(!foto){alert('Envie uma foto do serviço para registrar.');return}
+  if(!d.desc.trim()){alert('Descreva o que foi feito.');return}
+  const ja=abertos(d.hotel,d.local);
+  if(ja.length&&!confirm('Há chamado aberto para '+d.local+': '+ja.map(s=>s.desc).join('; ')+'. Se for o mesmo serviço, cancele e conclua pela fila. Registrar separado?'))return;
+  const novo={id:Date.now(),hotel:d.hotel,local:d.local,tipo:d.tipo,desc:d.desc,servico:d.desc,material:d.material,fotoFim:foto,urg:'Normal',por:eu.nome,resp:eu.nome,avulso:true,status:'Concluída',criado:Date.now(),fim:Date.now()};
+  anotar(novo,'registrou o serviço feito, sem solicitação');dados.push(novo);salvar();tela='feitos';return desenhar()}
  const rep=abertos(d.hotel,d.local);
  if(rep.length&&!confirm('Já existe chamado aberto para '+d.local+': '+rep.map(s=>s.desc).join('; ')+'. Abrir outro mesmo assim?'))return;
  const f=document.getElementById('foto').files[0];
  dados.push({...d,por:eu.nome,id:Date.now(),bloq:!!d.bloq,status:'Aberta',criado:Date.now(),foto:f?await reduzir(f):''});
  salvar();tela='fila';desenhar();
 });
-addEventListener('storage',()=>{dados=JSON.parse(localStorage.getItem('manut2'))||exemplo;if(eu&&tela!=='novo'&&!concluindo)desenhar()});
+addEventListener('storage',()=>{dados=JSON.parse(localStorage.getItem('manut2'))||exemplo;if(eu&&tela!=='novo'&&tela!=='avulso'&&!concluindo)desenhar()});
 desenhar();
 </script>
 </body>
