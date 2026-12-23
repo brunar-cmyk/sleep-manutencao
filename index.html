@@ -17,7 +17,7 @@ label.check{display:flex;gap:8px;align-items:center;font-weight:400}label.check 
 .card{background:#fff;border:1px solid var(--li);border-left:5px solid #9aa4a8;border-radius:10px;padding:12px;margin-bottom:10px}
 .card.Urgente{border-left-color:#b3261e}.card.Alta{border-left-color:#c77700}
 .meta{color:var(--su);font-size:13px}.tag{display:inline-block;background:#eef1f3;border-radius:20px;padding:2px 10px;font-size:12px;margin-right:4px}
-.tag.bl{background:#fbe4e2;color:#8c1d18}.acoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sinal{display:inline-block;background:#eef1f3;border-radius:6px;padding:3px 10px;font-size:13px;font-weight:600;margin-bottom:6px;margin-right:8px}.sinal.parado{background:#b3261e;color:#fff}.acoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 img{max-width:100%;border-radius:8px;margin-top:8px}.filtros{display:flex;gap:6px;margin-bottom:10px}.filtros select{flex:1}
 </style>
 </head>
@@ -50,14 +50,21 @@ const quando=t=>new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:
 const opts=(l,s)=>l.map(x=>`<option ${x===s?'selected':''}>${esc(x)}</option>`).join('');
 const exemplo=[
 {id:1,hotel:'Hotel piloto',local:'Apto 204',desc:'Ar-condicionado não gela',tipo:'Ar-condicionado',urg:'Urgente',por:'Recepcionista A',bloq:true,status:'Aberta',criado:Date.now()-36e5},
-{id:2,hotel:'Hotel piloto',local:'Apto 112',desc:'Chuveiro sem água quente',tipo:'Hidráulica',urg:'Alta',por:'Recepcionista B',bloq:true,status:'Em andamento',resp:'Técnico A',hist:[{t:Date.now()-36e5,quem:'Técnico A',acao:'assumiu o serviço'}],criado:Date.now()-72e5},
+{id:2,hotel:'Hotel piloto',local:'Apto 112',desc:'Chuveiro sem água quente',tipo:'Hidráulica',urg:'Alta',por:'Recepcionista B',bloq:true,status:'Em andamento',resp:'Técnico A',hist:[{t:Date.now()-36e5,quem:'Técnico A',acao:'assumiu o serviço'}],criado:Date.now()-3*864e5},
 {id:3,hotel:'Hotel piloto',local:'Corredor 3º andar',desc:'Lâmpada queimada',tipo:'Elétrica',urg:'Normal',por:'Recepcionista A',status:'Concluída',resp:'Técnico B',servico:'Troca da lâmpada',hist:[{t:Date.now()-18e7,quem:'Técnico B',acao:'assumiu o serviço'},{t:Date.now()-1e8,quem:'Técnico B',acao:'concluiu o serviço'}],criado:Date.now()-2e8,fim:Date.now()-1e8}];
 let dados=JSON.parse(localStorage.getItem('manut2')||'null')||exemplo,tela=eu?MENUS[eu.perfil][0][0]:'',filtro='';
 const salvar=()=>{try{localStorage.setItem('manut2',JSON.stringify(dados))}catch(e){alert('Espaço do protótipo cheio. Envie sem foto.')}};
+const parado=s=>s.bloq&&!s.liberado;
+const dias=t=>{const d=x=>new Date(x).setHours(0,0,0,0);return Math.round((d(Date.now())-d(t))/864e5)};
+const haDias=n=>n===0?'desde hoje':'há '+n+(n===1?' dia':' dias');
+function sinal(s){
+ if(parado(s))return `<div class="sinal parado">Quarto parado ${haDias(dias(s.criado))}${s.status==='Concluída'?' (serviço pronto, falta liberar)':''}</div>`;
+ return s.status==='Concluída'?'':`<div class="sinal">Pendente ${haDias(dias(s.criado))}</div>`;
+}
 function cartao(s){
  const fim=s.status==='Concluída';
- return `<div class="card ${s.urg}"><b>${esc(s.local)}</b> <span class="meta">${esc(s.hotel)}</span><div>${esc(s.desc)}</div>
- <span class="tag">${esc(tipoDe(s))}</span><span class="tag">${s.urg}</span><span class="tag">${s.status}</span>${s.bloq&&!s.liberado?'<span class="tag bl">Quarto bloqueado</span>':''}
+ return `<div class="card ${s.urg}">${sinal(s)}<b>${esc(s.local)}</b> <span class="meta">${esc(s.hotel)}</span><div>${esc(s.desc)}</div>
+ <span class="tag">${esc(tipoDe(s))}</span><span class="tag">${s.urg}</span><span class="tag">${s.status}</span>
  <div class="meta">${s.resp?'Responsável: '+esc(s.resp):''}${fim?'<br>Serviço feito: '+esc(s.servico)+(s.material?' | Material: '+esc(s.material):''):''}</div>
  ${s.foto?`<div class="meta">Foto do problema</div><img src="${s.foto}" alt="Foto do problema">`:''}
  ${s.fotoFim?`<div class="meta">Foto do serviço pronto</div><img src="${s.fotoFim}" alt="Foto do serviço pronto">`:''}
@@ -95,7 +102,7 @@ function desenhar(){
  <label class="check"><input type="checkbox" name="bloq"> Bloqueei o quarto no HITS</label>
  <p><button class="pri">Enviar solicitação</button></p></form>`;return}
  const base=dados.filter(s=>(!eu.hotel||s.hotel===eu.hotel)&&(!filtro||s.hotel===filtro));
- const fim=s=>s.status==='Concluída',porUrg=(a,b)=>PESO[a.urg]-PESO[b.urg]||a.criado-b.criado,recentes=(a,b)=>b.criado-a.criado;
+ const fim=s=>s.status==='Concluída',porUrg=(a,b)=>parado(b)-parado(a)||PESO[a.urg]-PESO[b.urg]||a.criado-b.criado,recentes=(a,b)=>parado(b)-parado(a)||b.criado-a.criado;
  let lista=tela==='meus'?base.filter(s=>s.por===eu.nome).sort(recentes)
   :tela==='fila'?base.filter(s=>!fim(s)||(eu.perfil!=='manutencao'&&s.bloq&&!s.liberado)).sort(porUrg)
   :base.filter(s=>fim(s)&&(tela==='hist'||s.resp===eu.nome)).sort((a,b)=>b.fim-a.fim);
