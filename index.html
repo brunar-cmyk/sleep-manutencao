@@ -34,7 +34,7 @@ const USUARIOS=[
 {login:'tecnico1',nome:'Técnico A',perfil:'manutencao'},
 {login:'tecnico2',nome:'Técnico B',perfil:'manutencao'},
 {login:'gerencia',nome:'Gerência',perfil:'gerencia'}],SENHA='1234';
-const MENUS={solicitante:[['novo','Nova solicitação'],['meus','Minhas solicitações']],manutencao:[['fila','Fila de serviços'],['feitos','Meus serviços']],gerencia:[['fila','Em aberto'],['hist','Histórico'],['novo','Nova solicitação']]};
+const MENUS={solicitante:[['fila','Em aberto no hotel'],['novo','Nova solicitação'],['meus','Minhas solicitações']],manutencao:[['fila','Fila de serviços'],['feitos','Meus serviços']],gerencia:[['fila','Em aberto'],['hist','Histórico'],['novo','Nova solicitação']]};
 let eu=USUARIOS.find(u=>u.login===sessionStorage.getItem('manutUser'))||null;
 const HOTEIS=['Hotel piloto','Hotel 2'],PESO={Urgente:0,Alta:1,Normal:2};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -73,7 +73,7 @@ function desenhar(){
  menu.innerHTML=MENUS[eu.perfil].map(([t,n])=>`<button data-t="${t}" class="${t===tela?'on':''}">${n}</button>`).join('');
  if(tela==='novo'){el.innerHTML=`<form id="f">
  <label>Hotel</label><select name="hotel">${opts(eu.hotel?[eu.hotel]:HOTEIS)}</select>
- <label>Apartamento ou área</label><input name="local" required placeholder="Ex.: Apto 305">
+ <label>Apartamento ou área</label><input name="local" required placeholder="Ex.: Apto 305"><div id="ja"></div>
  <label>Problema</label><textarea name="desc" rows="3" required></textarea>
  <label>Urgência</label><select name="urg">${opts(['Normal','Alta','Urgente'])}</select>
  <label>Foto (opcional)</label><input type="file" id="foto" accept="image/*">
@@ -82,7 +82,7 @@ function desenhar(){
  const base=dados.filter(s=>(!eu.hotel||s.hotel===eu.hotel)&&(!filtro||s.hotel===filtro));
  const fim=s=>s.status==='Concluída',porUrg=(a,b)=>PESO[a.urg]-PESO[b.urg]||a.criado-b.criado,recentes=(a,b)=>b.criado-a.criado;
  const lista=tela==='meus'?base.filter(s=>s.por===eu.nome).sort(recentes)
-  :tela==='fila'?base.filter(s=>!fim(s)||(eu.perfil==='gerencia'&&s.bloq&&!s.liberado)).sort(porUrg)
+  :tela==='fila'?base.filter(s=>!fim(s)||(eu.perfil!=='manutencao'&&s.bloq&&!s.liberado)).sort(porUrg)
   :base.filter(s=>fim(s)&&(tela==='hist'||s.resp===eu.nome)).sort((a,b)=>b.fim-a.fim);
  let extra='';
  if(tela==='hist'){const n={};lista.forEach(s=>n[s.resp]=(n[s.resp]||0)+1);
@@ -90,6 +90,10 @@ function desenhar(){
  const fh=eu.hotel?'':`<div class="filtros"><select id="fh"><option value="">Todos os hotéis</option>${opts(HOTEIS,filtro)}</select></div>`;
  el.innerHTML=fh+extra+(lista.map(cartao).join('')||'<p class="meta">Nada por aqui.</p>');
 }
+const chave=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(apartamento|apto|ap|quarto)\b\.?/g,'').replace(/[^a-z0-9]/g,'');
+const abertos=(hotel,local)=>dados.filter(s=>s.hotel===hotel&&s.status!=='Concluída'&&chave(local)&&chave(s.local)===chave(local));
+document.addEventListener('input',e=>{const f=e.target.form;if(!f||f.id!=='f')return;
+ document.getElementById('ja').innerHTML=abertos(f.elements.hotel.value,f.elements.local.value).map(s=>`<div class="card Alta">Já existe chamado aberto aqui: <b>${esc(s.desc)}</b><div class="meta">${s.status}, aberto por ${esc(s.por)}</div></div>`).join('')});
 const reduzir=f=>new Promise(ok=>{const i=new Image();i.onload=()=>{const k=Math.min(1,800/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.6))};i.onerror=()=>ok('');i.src=URL.createObjectURL(f)});
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -109,9 +113,11 @@ document.addEventListener('submit',async e=>{
  if(e.target.id==='login'){const u=USUARIOS.find(x=>x.login===d.login.trim().toLowerCase());
   if(!u||d.senha!==SENHA){document.getElementById('erro').textContent='Usuário ou senha incorretos.';return}
   eu=u;sessionStorage.setItem('manutUser',u.login);tela=MENUS[u.perfil][0][0];return desenhar()}
+ const rep=abertos(d.hotel,d.local);
+ if(rep.length&&!confirm('Já existe chamado aberto para '+d.local+': '+rep.map(s=>s.desc).join('; ')+'. Abrir outro mesmo assim?'))return;
  const f=document.getElementById('foto').files[0];
  dados.push({...d,por:eu.nome,id:Date.now(),bloq:!!d.bloq,status:'Aberta',criado:Date.now(),foto:f?await reduzir(f):''});
- salvar();tela=eu.perfil==='solicitante'?'meus':'fila';desenhar();
+ salvar();tela='fila';desenhar();
 });
 addEventListener('storage',()=>{dados=JSON.parse(localStorage.getItem('manut2'))||exemplo;if(eu&&tela!=='novo')desenhar()});
 desenhar();
