@@ -37,24 +37,27 @@ const USUARIOS=[
 const MENUS={solicitante:[['fila','Em aberto no hotel'],['novo','Nova solicitação'],['meus','Minhas solicitações']],manutencao:[['fila','Fila de serviços'],['feitos','Meus serviços']],gerencia:[['fila','Em aberto'],['hist','Histórico'],['novo','Nova solicitação']]};
 let eu=USUARIOS.find(u=>u.login===sessionStorage.getItem('manutUser'))||null;
 let concluindo=null;
+const anotar=(s,acao)=>(s.hist=s.hist||[]).push({t:Date.now(),quem:eu.nome,acao});
+function linhaDoTempo(s){const l=[{t:s.criado,quem:s.por,acao:'abriu a solicitação'},...(s.hist||[])];
+ return '<div class="meta"><b>Histórico da tarefa</b>'+l.map(h=>`<div>${quando(h.t)}: ${esc(h.quem)} ${h.acao}</div>`).join('')+'</div>'}
 const HOTEIS=['Hotel piloto','Hotel 2'],PESO={Urgente:0,Alta:1,Normal:2};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const quando=t=>new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
 const opts=(l,s)=>l.map(x=>`<option ${x===s?'selected':''}>${esc(x)}</option>`).join('');
 const exemplo=[
 {id:1,hotel:'Hotel piloto',local:'Apto 204',desc:'Ar-condicionado não gela',urg:'Urgente',por:'Recepcionista A',bloq:true,status:'Aberta',criado:Date.now()-36e5},
-{id:2,hotel:'Hotel piloto',local:'Apto 112',desc:'Chuveiro sem água quente',urg:'Alta',por:'Recepcionista B',bloq:true,status:'Em andamento',resp:'Técnico A',criado:Date.now()-72e5},
-{id:3,hotel:'Hotel piloto',local:'Corredor 3º andar',desc:'Lâmpada queimada',urg:'Normal',por:'Recepcionista A',status:'Concluída',resp:'Técnico B',servico:'Troca da lâmpada',criado:Date.now()-2e8,fim:Date.now()-1e8}];
+{id:2,hotel:'Hotel piloto',local:'Apto 112',desc:'Chuveiro sem água quente',urg:'Alta',por:'Recepcionista B',bloq:true,status:'Em andamento',resp:'Técnico A',hist:[{t:Date.now()-36e5,quem:'Técnico A',acao:'assumiu o serviço'}],criado:Date.now()-72e5},
+{id:3,hotel:'Hotel piloto',local:'Corredor 3º andar',desc:'Lâmpada queimada',urg:'Normal',por:'Recepcionista A',status:'Concluída',resp:'Técnico B',servico:'Troca da lâmpada',hist:[{t:Date.now()-18e7,quem:'Técnico B',acao:'assumiu o serviço'},{t:Date.now()-1e8,quem:'Técnico B',acao:'concluiu o serviço'}],criado:Date.now()-2e8,fim:Date.now()-1e8}];
 let dados=JSON.parse(localStorage.getItem('manut2')||'null')||exemplo,tela=eu?MENUS[eu.perfil][0][0]:'',filtro='';
 const salvar=()=>{try{localStorage.setItem('manut2',JSON.stringify(dados))}catch(e){alert('Espaço do protótipo cheio. Envie sem foto.')}};
 function cartao(s){
  const fim=s.status==='Concluída';
  return `<div class="card ${s.urg}"><b>${esc(s.local)}</b> <span class="meta">${esc(s.hotel)}</span><div>${esc(s.desc)}</div>
  <span class="tag">${s.urg}</span><span class="tag">${s.status}</span>${s.bloq&&!s.liberado?'<span class="tag bl">Quarto bloqueado</span>':''}
- <div class="meta">Aberta por ${esc(s.por)} em ${quando(s.criado)}${s.resp?'<br>Responsável: '+esc(s.resp):''}${fim?'<br>Concluída em '+quando(s.fim)+': '+esc(s.servico)+(s.material?' | Material: '+esc(s.material):''):''}</div>
+ <div class="meta">${s.resp?'Responsável: '+esc(s.resp):''}${fim?'<br>Serviço feito: '+esc(s.servico)+(s.material?' | Material: '+esc(s.material):''):''}</div>
  ${s.foto?`<div class="meta">Foto do problema</div><img src="${s.foto}" alt="Foto do problema">`:''}
  ${s.fotoFim?`<div class="meta">Foto do serviço pronto</div><img src="${s.fotoFim}" alt="Foto do serviço pronto">`:''}
- ${s.liberado?'<div class="meta">Quarto liberado por '+esc(s.liberado)+'</div>':''}
+ ${linhaDoTempo(s)}
  <div class="acoes">${botoes(s)}</div></div>`;
 }
 function botoes(s){
@@ -108,14 +111,14 @@ document.addEventListener('click',e=>{
  if(b.dataset.a==='sair'){concluindo=null;sessionStorage.removeItem('manutUser');eu=null;filtro='';return desenhar()}
  const s=dados.find(x=>x.id==b.dataset.id);if(!s)return;
  const a=b.dataset.a;
- if(a==='iniciar'){s.resp=eu.nome;s.status='Em andamento'}
+ if(a==='iniciar'){anotar(s,'assumiu o serviço');s.resp=eu.nome;s.status='Em andamento'}
  if(a==='concluir')concluindo=s.id;
  if(a==='cancelar')concluindo=null;
- if(a==='liberar')s.liberado=eu.nome;
+ if(a==='liberar'){s.liberado=eu.nome;anotar(s,'liberou o quarto no HITS')}
  salvar();desenhar();
 });
 document.addEventListener('change',e=>{if(e.target.id==='fh'){filtro=e.target.value;desenhar()}
- if(e.target.className==='peca'){const s=dados.find(x=>x.id==e.target.dataset.id);s.status=e.target.checked?'Aguardando peça':'Em andamento';salvar();desenhar()}});
+ if(e.target.className==='peca'){const s=dados.find(x=>x.id==e.target.dataset.id);s.status=e.target.checked?'Aguardando peça':'Em andamento';anotar(s,e.target.checked?'marcou que está aguardando peça':'retomou o serviço (peça resolvida)');salvar();desenhar()}});
 document.addEventListener('submit',async e=>{
  e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
  if(e.target.id==='login'){const u=USUARIOS.find(x=>x.login===d.login.trim().toLowerCase());
@@ -126,7 +129,7 @@ document.addEventListener('submit',async e=>{
   const foto=arq?await reduzir(arq):'';
   if(!foto){alert('Envie uma foto do serviço para concluir.');return}
   if(!d.servico.trim()){alert('Descreva o que foi feito.');return}
-  Object.assign(s,{servico:d.servico,material:d.material,fotoFim:foto,status:'Concluída',fim:Date.now()});concluindo=null;salvar();return desenhar()}
+  Object.assign(s,{servico:d.servico,material:d.material,fotoFim:foto,status:'Concluída',fim:Date.now()});anotar(s,'concluiu o serviço');concluindo=null;salvar();return desenhar()}
  const rep=abertos(d.hotel,d.local);
  if(rep.length&&!confirm('Já existe chamado aberto para '+d.local+': '+rep.map(s=>s.desc).join('; ')+'. Abrir outro mesmo assim?'))return;
  const f=document.getElementById('foto').files[0];
