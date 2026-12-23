@@ -53,6 +53,7 @@ const exemplo=[
 {id:2,hotel:'Hotel piloto',local:'Apto 112',desc:'Chuveiro sem água quente',tipo:'Hidráulica',urg:'Alta',por:'Recepcionista B',bloq:true,status:'Em andamento',resp:'Técnico A',hist:[{t:Date.now()-36e5,quem:'Técnico A',acao:'assumiu o serviço'}],criado:Date.now()-3*864e5},
 {id:3,hotel:'Hotel piloto',local:'Corredor 3º andar',desc:'Lâmpada queimada',tipo:'Elétrica',urg:'Normal',por:'Recepcionista A',status:'Concluída',resp:'Técnico B',servico:'Troca da lâmpada',hist:[{t:Date.now()-18e7,quem:'Técnico B',acao:'assumiu o serviço'},{t:Date.now()-1e8,quem:'Técnico B',acao:'concluiu o serviço'}],criado:Date.now()-2e8,fim:Date.now()-1e8}];
 let dados=JSON.parse(localStorage.getItem('manut2')||'null')||exemplo,tela=eu?MENUS[eu.perfil][0][0]:'',filtro='';
+if(!dados.some(s=>s.id===4))dados.push({id:4,hotel:'Hotel piloto',local:'Recepção',desc:'Porta de vidro não fecha',tipo:'Outros',urg:'Normal',por:'Recepcionista A',status:'Aberta',criado:Date.now()-3*864e5});
 const salvar=()=>{try{localStorage.setItem('manut2',JSON.stringify(dados))}catch(e){alert('Espaço do protótipo cheio. Envie sem foto.')}};
 const parado=s=>!!s.bloq&&!s.liberado;
 const dias=t=>{const d=x=>new Date(x).setHours(0,0,0,0);return Math.round((d(Date.now())-d(t))/864e5)};
